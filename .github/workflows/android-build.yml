@@ -1,4 +1,5 @@
 name: NOKBOX Android Build
+# Build validation for playback, media import, stream quality, and downloads.
 
 on:
   push:
