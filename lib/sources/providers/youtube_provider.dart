@@ -251,6 +251,7 @@ class YoutubeProvider extends SourceProvider {
   /// fetch time.
   final _cache = <String, (yt.StreamManifest, String, yt.AudioOnlyStreamInfo?, DateTime)>{};
   final Map<String, String> _selectedVideoQuality = {};
+  final Map<String, String> _verifiedFallbackUrls = {};
 
   /// Available muxed/HLS qualities. Video-only DASH streams are excluded
   /// until the player can pair them with a separate audio stream.
@@ -277,7 +278,10 @@ class YoutubeProvider extends SourceProvider {
 
   /// Drop one video's cached manifest so the next resolve re-fetches it
   /// (used after an open failure — googlevideo URLs expire).
-  void invalidateManifest(String videoId) => _cache.remove(videoId);
+  void invalidateManifest(String videoId) {
+    _cache.remove(videoId);
+    _verifiedFallbackUrls.remove(videoId);
+  }
 
   /// Returns a manifest, the User-Agent its URLs must be fetched with, and
   /// the audio stream whose URL passed a probe (null when the manifest has
@@ -292,24 +296,33 @@ class YoutubeProvider extends SourceProvider {
         if (m.audioOnly.isEmpty && m.muxed.isEmpty && m.hls.isEmpty) throw Exception('empty manifest');
         yt.AudioOnlyStreamInfo? verified;
         if (m.audioOnly.isNotEmpty) {
-          // Probe the URL that will actually be played/downloaded (best
-          // first), not a sibling: v0.2.0 probed audioOnly.first but played
-          // and downloaded _bestAudio — a different, unvalidated URL that
-          // googlevideo 403s.
+          // Probe the exact audio-only candidate before making it available.
           verified = await _verifyAudio(videoId, m, ua);
-          // Every audio-only URL was rejected. Keep the manifest when a muxed
-          // or HLS stream exists: those usually still answer, so the player
-          // can fall back to them instead of refusing the track outright
-          // (which is what made YouTube need two taps to start).
-          if (verified == null && m.muxed.isEmpty && m.hls.isEmpty) {
-            throw Exception('stream URL rejected');
+        }
+
+        // Audio mode prefers a muxed/HLS URL because it is also used by the
+        // video path on Android. Probe every candidate and remember the exact
+        // URL that passed; a manifest entry alone does not prove it is usable.
+        final fallbackCandidates = <Uri>[
+          ...m.muxed.toList()..sort((a, b) => b.videoResolution.compareTo(a.videoResolution)),
+          ...m.hls.toList()..sort((a, b) => b.videoResolution.compareTo(a.videoResolution)),
+        ];
+        String? verifiedFallback;
+        for (final candidate in fallbackCandidates) {
+          final code = await _probe(candidate.url, ua);
+          Diag.info('yt.probe', '$videoId fallback itag=${candidate.tag} -> $code');
+          if (code > 0 && code < 400) {
+            verifiedFallback = candidate.url.toString();
+            break;
           }
+        }
+        if (verifiedFallback != null) {
+          _verifiedFallbackUrls[videoId] = verifiedFallback;
         } else {
-          // No separate audio: the player uses muxed (or HLS) — probe that.
-          final fallback = m.muxed.isNotEmpty ? m.muxed.withHighestBitrate().url : m.hls.first.url;
-          final code = await _probe(fallback, ua);
-          Diag.info('yt.probe', '$videoId muxed -> $code');
-          if (code == 0 || code >= 400) throw Exception('stream URL rejected');
+          _verifiedFallbackUrls.remove(videoId);
+        }
+        if (verified == null && verifiedFallback == null) {
+          throw Exception('all audio and muxed stream URLs rejected');
         }
         Diag.info('yt.manifest', '$videoId via $name');
         _cache[videoId] = (m, ua, verified, DateTime.now());
@@ -442,21 +455,27 @@ class YoutubeProvider extends SourceProvider {
       // request must resolve to a muxed or HLS stream above.
       throw Exception('No video stream available');
     }
-    // Prefer the muxed URL for audio-only mode on Android. It is the same
-    // known-playable stream used in video mode; MpvAudioBackend explicitly
-    // disables its video track when isVideo is false.
-    if (m.muxed.isNotEmpty) {
-      final muxed = m.muxed.withHighestBitrate();
-      return StreamInfo(muxed.url.toString(), headers: headers, isVideo: false, expiresAt: exp, mime: 'video/mp4');
+    // Use only the muxed/HLS fallback URL that passed the probe above.
+    final fallbackUrl = _verifiedFallbackUrls[track.remoteId!];
+    if (fallbackUrl != null) {
+      for (final stream in m.muxed) {
+        if (stream.url.toString() == fallbackUrl) {
+          return StreamInfo(fallbackUrl, headers: headers, isVideo: false, expiresAt: exp, mime: 'video/mp4');
+        }
+      }
+      for (final stream in m.hls) {
+        if (stream.url.toString() == fallbackUrl) {
+          return StreamInfo(fallbackUrl, headers: headers, isVideo: false, expiresAt: exp);
+        }
+      }
     }
-    if (m.audioOnly.isEmpty || verified == null) {
-      if (m.hls.isNotEmpty) return StreamInfo(m.hls.first.url.toString(), headers: headers, isVideo: false, expiresAt: exp);
-      throw Exception('No playable stream');
+    // If no muxed/HLS fallback passed, use the separate audio URL only when
+    // that exact URL passed its own probe.
+    if (verified != null) {
+      return StreamInfo(verified.url.toString(), headers: headers, expiresAt: exp,
+          mime: verified.container == yt.StreamContainer.mp4 ? 'audio/mp4' : 'audio/webm');
     }
-    // Play the stream whose URL passed its probe — never an unvalidated
-    // sibling of it.
-    final s = verified;
-    return StreamInfo(s.url.toString(), headers: headers, expiresAt: exp, mime: s.container == yt.StreamContainer.mp4 ? 'audio/mp4' : 'audio/webm');
+    throw Exception('No verified playable audio stream');
   }
 
   @override
