@@ -359,13 +359,18 @@ class YoutubeProvider extends SourceProvider {
         return StreamInfo(m.muxed.withHighestBitrate().url.toString(), headers: headers, isVideo: true, expiresAt: exp, mime: 'video/mp4');
       }
     }
+    if (video) {
+      // Do not silently label an audio-only fallback as video. A video
+      // request must resolve to a muxed or HLS stream above.
+      throw Exception('No video stream available');
+    }
     if (m.audioOnly.isEmpty || verified == null) {
-      // Nothing audio-only answered: play the muxed/HLS stream (audio only —
-      // the player keeps mpv's vid=no) rather than failing the track.
+      // Nothing audio-only answered: use a muxed/HLS fallback, but keep the
+      // stream explicitly audio-only so mpv disables its video track.
       if (m.muxed.isNotEmpty) {
         return StreamInfo(m.muxed.withHighestBitrate().url.toString(), headers: headers, expiresAt: exp, mime: 'video/mp4');
       }
-      if (m.hls.isNotEmpty) return StreamInfo(m.hls.first.url.toString(), headers: headers, isVideo: true, expiresAt: exp);
+      if (m.hls.isNotEmpty) return StreamInfo(m.hls.first.url.toString(), headers: headers, isVideo: false, expiresAt: exp);
       throw Exception('No playable stream');
     }
     // Play the stream whose URL passed its probe — never an unvalidated
