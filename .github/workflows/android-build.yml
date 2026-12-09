@@ -1,4 +1,5 @@
 name: NOKBOX Android Build
+# Rebuild after HLS quality metadata compatibility correction.
 
 on:
   push:
