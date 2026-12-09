@@ -55,16 +55,18 @@ class HomeScreen extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                gradient: LinearGradient(colors: [cs.primary.withValues(alpha: 0.85), cs.primary.withValues(alpha: 0.25), Colors.black], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: cs.primary.withValues(alpha: 0.18)),
+                gradient: LinearGradient(colors: [cs.primary.withValues(alpha: 0.20), cs.surfaceContainerLow, cs.surfaceContainerLow], begin: Alignment.topLeft, end: Alignment.bottomRight),
               ),
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_greeting, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
+                    Text(_greeting, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.35, color: Colors.white)),
                     const SizedBox(height: 4),
                     Text('${lib.tracks.length} tracks · ${lib.albums.length} albums · ${formatDuration(Duration(milliseconds: total))} listened',
-                        style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+                        style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 12),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       _Pill(icon: Icons.shuffle_rounded, label: 'Shuffle all', onTap: () => pc.playTracks(lib.tracks, shuffle: true, queueName: 'Shuffle all')),
@@ -136,13 +138,13 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.black.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(30),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16, color: Colors.white), const SizedBox(width: 6), Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))]),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16, color: Colors.white), const SizedBox(width: 6), Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))]),
           ),
         ),
       );
