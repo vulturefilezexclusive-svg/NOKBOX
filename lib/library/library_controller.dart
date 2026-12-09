@@ -164,6 +164,12 @@ class LibraryController extends ChangeNotifier {
         // Keep processing the remaining selections if one provider fails.
       }
     }
+    // Startup and folder-watch scans can already be running when the user
+    // imports files. Wait for that pass to finish so the import's own rescan
+    // is not discarded by rescan()'s in-progress guard.
+    while (_scanning) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
     await rescan();
     return imported;
   }
