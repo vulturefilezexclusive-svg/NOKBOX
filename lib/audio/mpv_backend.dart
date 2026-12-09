@@ -178,7 +178,14 @@ class MpvAudioBackend implements AudioBackend {
     // a UA get mpv's default back, so a YouTube client UA never leaks into
     // podcast / radio / archive requests (or local files, which need none).
     await setOption('user-agent', s.headers['User-Agent'] ?? 'libmpv');
+    // Explicitly select the video track only for video streams. mpv otherwise
+    // decodes the video track of muxed YouTube fallback streams even when the
+    // UI is in audio-only mode.
+    await setOption('vid', s.isVideo ? 'auto' : 'no');
     await player.open(Playlist([_media(s, start: start)]), play: play);
+    // Re-apply after the media is loaded because mpv may reset per-file track
+    // selection while opening a new playlist item.
+    await setOption('vid', s.isVideo ? 'auto' : 'no');
     await _logPipeline();
   }
 
