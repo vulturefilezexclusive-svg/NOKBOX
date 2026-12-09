@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -145,19 +146,78 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  /// Copies picked files into Documents/Imported and indexes them.
-  Future<int> importFiles(List<String> paths) async {
-    final dest = Directory(p.join(documentsDir, 'Imported'))..createSync(recursive: true);
-    var n = 0;
-    for (final src in paths) {
+  /// Copies picked media into Documents/Imported and indexes it.
+  ///
+  /// Android's Storage Access Framework does not guarantee a filesystem path
+  /// for every provider. Prefer a real path when available, then stream the
+  /// picked content, with a byte-read fallback for providers that need it.
+  Future<int> importFiles(List<PlatformFile> files) async {
+    if (files.isEmpty) return 0;
+    final dest = Directory(p.join(documentsDir, 'Imported'));
+    await dest.create(recursive: true);
+    var imported = 0;
+    for (final picked in files) {
       try {
-        final target = File(p.join(dest.path, p.basename(src)));
-        if (!target.existsSync()) await File(src).copy(target.path);
-        n++;
-      } catch (_) {}
+        final target = _nextImportTarget(dest, picked.name);
+        if (await _copyPickedFile(picked, target)) imported++;
+      } catch (_) {
+        // Keep processing the remaining selections if one provider fails.
+      }
     }
     await rescan();
-    return n;
+    return imported;
+  }
+
+  File _nextImportTarget(Directory directory, String name) {
+    final extension = p.extension(name);
+    final stem = p.basenameWithoutExtension(name).isEmpty ? 'media' : p.basenameWithoutExtension(name);
+    var target = File(p.join(directory.path, '$stem$extension'));
+    var suffix = 2;
+    while (target.existsSync()) {
+      target = File(p.join(directory.path, '$stem ($suffix)$extension'));
+      suffix++;
+    }
+    return target;
+  }
+
+  Future<bool> _copyPickedFile(PlatformFile picked, File target) async {
+    final sourcePath = picked.path;
+    if (sourcePath != null) {
+      try {
+        final source = File(sourcePath);
+        if (await source.exists()) {
+          await source.copy(target.path);
+          return true;
+        }
+      } catch (_) {
+        // A provider path may not be directly readable; try its content stream.
+      }
+    }
+
+    try {
+      final sink = target.openWrite();
+      try {
+        await sink.addStream(picked.readAsByteStream());
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+      return true;
+    } catch (_) {
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+    }
+
+    try {
+      await target.writeAsBytes(await picked.readAsBytes(), flush: true);
+      return true;
+    } catch (_) {
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      return false;
+    }
   }
 
   /// Watch folders: Documents (+ user watch folders) are monitored and
