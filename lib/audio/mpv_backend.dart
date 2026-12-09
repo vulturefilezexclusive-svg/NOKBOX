@@ -181,15 +181,11 @@ class MpvAudioBackend implements AudioBackend {
     // Explicitly select the video track only for video streams. mpv otherwise
     // decodes the video track of muxed YouTube fallback streams even when the
     // UI is in audio-only mode.
-    // Open paused so track selection is applied before the first decoded
-    // frame/audio packet. This avoids Android retaining the prior video track.
-    await player.open(Playlist([_media(s, start: start)]), play: false);
     await setOption('vid', s.isVideo ? 'auto' : 'no');
-    final selectedVideoTrack = await getOption('vid');
-    if (!s.isVideo && selectedVideoTrack != 'no') {
-      Diag.warn('mpv', 'audio-only request could not confirm vid=no (actual=' + (selectedVideoTrack ?? 'unknown') + ')');
-    }
-    if (play) await player.play();
+    await player.open(Playlist([_media(s, start: start)]), play: play);
+    // Re-apply after the media is loaded because mpv may reset per-file track
+    // selection while opening a new playlist item.
+    await setOption('vid', s.isVideo ? 'auto' : 'no');
     await _logPipeline();
   }
 

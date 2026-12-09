@@ -342,6 +342,46 @@ class YoutubeProvider extends SourceProvider {
     }
   }
 
+  /// Downloads a Googlevideo stream with the exact client User-Agent used
+  /// to resolve/probe it. HttpClient is used directly so transparent gzip
+  /// decoding cannot corrupt byte-range offsets.
+  static Stream<List<int>> _downloadBytes(Uri url, String ua, int totalBytes) async* {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    const chunkSize = 8 * 1024 * 1024;
+    try {
+      var start = 0;
+      while (totalBytes <= 0 || start < totalBytes) {
+        final request = await client.getUrl(url).timeout(const Duration(seconds: 20));
+        request.headers.set(HttpHeaders.userAgentHeader, ua);
+        request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+        if (totalBytes > 0) {
+          final end = start + chunkSize - 1 < totalBytes ? start + chunkSize - 1 : totalBytes - 1;
+          request.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-$end');
+        }
+        final response = await request.close().timeout(const Duration(seconds: 30));
+        if (response.statusCode >= 400) {
+          await response.drain<void>();
+          throw HttpException('YouTube download returned HTTP ${response.statusCode}', uri: url);
+        }
+        final partial = response.statusCode == HttpStatus.partialContent;
+        if (start > 0 && !partial) {
+          await response.drain<void>();
+          throw HttpException('YouTube server stopped honoring byte ranges', uri: url);
+        }
+        var received = 0;
+        await for (final chunk in response) {
+          received += chunk.length;
+          yield chunk;
+        }
+        if (received == 0) throw HttpException('YouTube returned an empty download chunk', uri: url);
+        if (!partial || totalBytes <= 0) break;
+        start += received;
+      }
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   /// Probes audio candidates in play order and returns the first stream
   /// whose URL answers (null when every candidate was rejected).
   Future<yt.AudioOnlyStreamInfo?> _verifyAudio(String videoId, yt.StreamManifest m, String ua) async {
@@ -430,19 +470,19 @@ class YoutubeProvider extends SourceProvider {
     if (settings.youtubeDownloadVideo && m.muxed.isNotEmpty) {
       final stream = m.muxed.withHighestBitrate();
       return StreamInfo(stream.url.toString(), headers: headers, isVideo: true, mime: 'video/mp4',
-          contentLength: stream.size.totalBytes, downloadStream: () => _yt.videos.streams.get(stream));
+          contentLength: stream.size.totalBytes, downloadStream: () => _downloadBytes(stream.url, ua, stream.size.totalBytes));
     }
     if (m.audioOnly.isEmpty || verified == null) {
       if (m.muxed.isNotEmpty) {
         final stream = m.muxed.withHighestBitrate();
         return StreamInfo(stream.url.toString(), headers: headers, mime: 'video/mp4',
-            contentLength: stream.size.totalBytes, downloadStream: () => _yt.videos.streams.get(stream));
+            contentLength: stream.size.totalBytes, downloadStream: () => _downloadBytes(stream.url, ua, stream.size.totalBytes));
       }
       throw Exception('No downloadable stream');
     }
     final stream = verified;
     return StreamInfo(stream.url.toString(), headers: headers,
         mime: stream.container == yt.StreamContainer.mp4 ? 'audio/mp4' : 'audio/webm',
-        contentLength: stream.size.totalBytes, downloadStream: () => _yt.videos.streams.get(stream));
+        contentLength: stream.size.totalBytes, downloadStream: () => _downloadBytes(stream.url, ua, stream.size.totalBytes));
   }
 }
