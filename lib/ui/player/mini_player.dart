@@ -30,19 +30,19 @@ class MiniPlayer extends StatelessWidget {
         if (v > 300) pc.previous();
       },
       child: Container(
-        margin: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         decoration: BoxDecoration(
-          color: Color.alphaBlend(cs.primary.withValues(alpha: 0.10), cs.surfaceContainerHigh),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: cs.onSurface.withValues(alpha: 0.09)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           LinearProgressIndicator(value: frac, minHeight: 2.5, backgroundColor: Colors.transparent, color: cs.primary),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
+            padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
             child: Row(children: [
-              Hero(tag: 'art', child: Artwork(uri: t.artUri, size: 44, radius: 10, seed: t.album)),
+              Hero(tag: 'art', child: Artwork(uri: t.artUri, size: 42, radius: 8, seed: t.album)),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
