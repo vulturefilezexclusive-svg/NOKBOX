@@ -48,15 +48,17 @@ flutter:
 
 flutter_launcher_icons:
   ios: true
-  android: false
+  android: true
   image_path: "assets/branding/icon_source.jpg"
   remove_alpha_ios: true
   background_color_ios: "#000000"
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/branding/icon_source.jpg"
 
 flutter_native_splash:
   color: "#000000"
   image: assets/branding/splash.png
   ios: true
-  android: false
+  android: true
   web: false
   fullscreen: true
