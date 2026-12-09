@@ -95,7 +95,7 @@ class _FeedScreenState extends State<FeedScreen> {
                       },
                       child: ListView(children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                           child: Text(p.tagline, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
                         ),
                         for (final s in sections) FeedSectionView(provider: p, section: s),
@@ -161,10 +161,10 @@ class _VideoCard extends StatelessWidget {
       width: 240,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Stack(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 240, height: 135, child: Artwork(uri: track.artUri, radius: 14, icon: Icons.smart_display_rounded))),
+            ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 240, height: 135, child: Artwork(uri: track.artUri, radius: 12, icon: Icons.smart_display_rounded))),
             if (track.durationMs > 0)
               Positioned(
                 right: 6,
