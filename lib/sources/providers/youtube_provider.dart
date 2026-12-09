@@ -303,16 +303,20 @@ class YoutubeProvider extends SourceProvider {
         // Audio mode prefers a muxed/HLS URL because it is also used by the
         // video path on Android. Probe every candidate and remember the exact
         // URL that passed; a manifest entry alone does not prove it is usable.
+        final muxedCandidates = m.muxed.toList()
+          ..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
+        final hlsCandidates = m.hls.toList()
+          ..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
         final fallbackCandidates = <Uri>[
-          ...m.muxed.toList()..sort((a, b) => b.videoResolution.compareTo(a.videoResolution)),
-          ...m.hls.toList()..sort((a, b) => b.videoResolution.compareTo(a.videoResolution)),
+          for (final candidate in muxedCandidates) candidate.url,
+          for (final candidate in hlsCandidates) candidate.url,
         ];
         String? verifiedFallback;
-        for (final candidate in fallbackCandidates) {
-          final code = await _probe(candidate.url, ua);
-          Diag.info('yt.probe', '$videoId fallback itag=${candidate.tag} -> $code');
+        for (final candidateUrl in fallbackCandidates) {
+          final code = await _probe(candidateUrl, ua);
+          Diag.info('yt.probe', '$videoId fallback -> $code');
           if (code > 0 && code < 400) {
-            verifiedFallback = candidate.url.toString();
+            verifiedFallback = candidateUrl.toString();
             break;
           }
         }
