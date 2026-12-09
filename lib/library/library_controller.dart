@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/diagnostics.dart';
 import '../core/settings.dart';
 import '../data/database.dart';
 import '../data/models.dart';
@@ -159,9 +160,14 @@ class LibraryController extends ChangeNotifier {
     for (final picked in files) {
       try {
         final target = _nextImportTarget(dest, picked.name);
-        if (await _copyPickedFile(picked, target)) imported++;
-      } catch (_) {
+        if (await _copyPickedFile(picked, target)) {
+          imported++;
+        } else {
+          Diag.warn('library.import', 'Could not copy ${picked.name}; path=${picked.path ?? 'unavailable'}; bytes=${picked.lengthSync() ?? 'unknown'}');
+        }
+      } catch (e, stack) {
         // Keep processing the remaining selections if one provider fails.
+        Diag.error('library.import', 'Import failed for ${picked.name}', error: e, stack: stack);
       }
     }
     // Startup and folder-watch scans can already be running when the user
@@ -188,15 +194,22 @@ class LibraryController extends ChangeNotifier {
 
   Future<bool> _copyPickedFile(PlatformFile picked, File target) async {
     final sourcePath = picked.path;
-    if (sourcePath != null) {
+    final expectedLength = picked.lengthSync() ?? await picked.length();
+
+    // content:// URIs are not dart:io paths; try PlatformFile's SAF-aware
+    // byte readers for those selections.
+    if (sourcePath != null && !sourcePath.startsWith('content://')) {
       try {
         final source = File(sourcePath);
         if (await source.exists()) {
           await source.copy(target.path);
-          return true;
+          final copiedLength = await target.length();
+          if (expectedLength == null || copiedLength == expectedLength) return true;
+          throw FileSystemException('Picked file copy was incomplete', target.path);
         }
-      } catch (_) {
-        // A provider path may not be directly readable; try its content stream.
+      } catch (e) {
+        Diag.warn('library.import', 'Filesystem copy unavailable for ${picked.name}: $e');
+        try { if (await target.exists()) await target.delete(); } catch (_) {}
       }
     }
 
@@ -208,20 +221,24 @@ class LibraryController extends ChangeNotifier {
       } finally {
         await sink.close();
       }
-      return true;
-    } catch (_) {
-      try {
-        if (await target.exists()) await target.delete();
-      } catch (_) {}
+      final copiedLength = await target.length();
+      if (copiedLength > 0 && (expectedLength == null || copiedLength == expectedLength)) return true;
+      throw FileSystemException('Picked byte stream was empty or incomplete', target.path);
+    } catch (e) {
+      Diag.warn('library.import', 'Byte-stream copy unavailable for ${picked.name}: $e');
+      try { if (await target.exists()) await target.delete(); } catch (_) {}
     }
 
     try {
-      await target.writeAsBytes(await picked.readAsBytes(), flush: true);
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty || (expectedLength != null && expectedLength > 0 && bytes.length != expectedLength)) {
+        throw FileSystemException('Picked byte data was empty or incomplete', picked.name);
+      }
+      await target.writeAsBytes(bytes, flush: true);
       return true;
-    } catch (_) {
-      try {
-        if (await target.exists()) await target.delete();
-      } catch (_) {}
+    } catch (e) {
+      Diag.error('library.import', 'No readable bytes for ${picked.name}', error: e);
+      try { if (await target.exists()) await target.delete(); } catch (_) {}
       return false;
     }
   }

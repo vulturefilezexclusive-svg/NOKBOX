@@ -333,6 +333,31 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<String>> videoQualityOptions() async {
+    final track = current;
+    if (track == null || track.source != SourceIds.youtube || track.remoteId == null) return const [];
+    final provider = registry.byId(SourceIds.youtube);
+    if (provider is! YoutubeProvider) return const [];
+    return provider.videoQualities(track);
+  }
+
+  String? get selectedVideoQuality {
+    final track = current;
+    if (track == null || track.source != SourceIds.youtube) return null;
+    final provider = registry.byId(SourceIds.youtube);
+    return provider is YoutubeProvider ? provider.selectedVideoQuality(track) : null;
+  }
+
+  Future<void> setVideoQuality(String label) async {
+    final track = current;
+    if (track == null || track.source != SourceIds.youtube || track.remoteId == null) return;
+    final provider = registry.byId(SourceIds.youtube);
+    if (provider is! YoutubeProvider) return;
+    provider.chooseVideoQuality(track, label);
+    await _playIndex(queue.index, start: _position, autoplay: _playing);
+    notifyListeners();
+  }
+
   // ---------------- loading ----------------
 
   Future<void> _playIndex(int i, {Duration? start, bool autoplay = true, Set<String> tried = const {}}) async {

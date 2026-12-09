@@ -250,6 +250,30 @@ class YoutubeProvider extends SourceProvider {
   /// passed a probe (the URL resolveStream/resolveDownload hand out) +
   /// fetch time.
   final _cache = <String, (yt.StreamManifest, String, yt.AudioOnlyStreamInfo?, DateTime)>{};
+  final Map<String, String> _selectedVideoQuality = {};
+
+  /// Available muxed/HLS qualities. Video-only DASH streams are excluded
+  /// until the player can pair them with a separate audio stream.
+  Future<List<String>> videoQualities(Track track) async {
+    final (manifest, _, _) = await _manifest(track.remoteId!);
+    final heights = <String, int>{};
+    for (final stream in manifest.hls) {
+      heights[stream.videoQualityLabel] = stream.videoResolution.height;
+    }
+    for (final stream in manifest.muxed) {
+      heights.putIfAbsent(stream.videoQualityLabel, () => stream.videoResolution.height);
+    }
+    final labels = heights.keys.where((label) => label.isNotEmpty).toList()
+      ..sort((a, b) => (heights[b] ?? 0).compareTo(heights[a] ?? 0));
+    return labels;
+  }
+
+  String? selectedVideoQuality(Track track) => _selectedVideoQuality[track.remoteId];
+
+  void chooseVideoQuality(Track track, String label) {
+    final id = track.remoteId;
+    if (id != null) _selectedVideoQuality[id] = label;
+  }
 
   /// Drop one video's cached manifest so the next resolve re-fetches it
   /// (used after an open failure — googlevideo URLs expire).
@@ -351,12 +375,26 @@ class YoutubeProvider extends SourceProvider {
     final headers = {'User-Agent': ua};
     final exp = DateTime.now().add(const Duration(hours: 4));
     if (video) {
+      final selected = _selectedVideoQuality[track.remoteId];
+      if (selected != null) {
+        for (final stream in m.hls) {
+          if (stream.videoQualityLabel == selected) {
+            return StreamInfo(stream.url.toString(), headers: headers, isVideo: true, expiresAt: exp);
+          }
+        }
+        for (final stream in m.muxed) {
+          if (stream.videoQualityLabel == selected) {
+            return StreamInfo(stream.url.toString(), headers: headers, isVideo: true, expiresAt: exp, mime: 'video/mp4');
+          }
+        }
+      }
       if (m.hls.isNotEmpty) {
-        final h = m.hls.toList()..sort((a, b) => b.bitrate.compareTo(a.bitrate));
+        final h = m.hls.toList()..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
         return StreamInfo(h.first.url.toString(), headers: headers, isVideo: true, expiresAt: exp);
       }
       if (m.muxed.isNotEmpty) {
-        return StreamInfo(m.muxed.withHighestBitrate().url.toString(), headers: headers, isVideo: true, expiresAt: exp, mime: 'video/mp4');
+        final muxed = m.muxed.toList()..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
+        return StreamInfo(muxed.first.url.toString(), headers: headers, isVideo: true, expiresAt: exp, mime: 'video/mp4');
       }
     }
     if (video) {
@@ -364,12 +402,14 @@ class YoutubeProvider extends SourceProvider {
       // request must resolve to a muxed or HLS stream above.
       throw Exception('No video stream available');
     }
+    // Prefer the muxed URL for audio-only mode on Android. It is the same
+    // known-playable stream used in video mode; MpvAudioBackend explicitly
+    // disables its video track when isVideo is false.
+    if (m.muxed.isNotEmpty) {
+      final muxed = m.muxed.withHighestBitrate();
+      return StreamInfo(muxed.url.toString(), headers: headers, isVideo: false, expiresAt: exp, mime: 'video/mp4');
+    }
     if (m.audioOnly.isEmpty || verified == null) {
-      // Nothing audio-only answered: use a muxed/HLS fallback, but keep the
-      // stream explicitly audio-only so mpv disables its video track.
-      if (m.muxed.isNotEmpty) {
-        return StreamInfo(m.muxed.withHighestBitrate().url.toString(), headers: headers, expiresAt: exp, mime: 'video/mp4');
-      }
       if (m.hls.isNotEmpty) return StreamInfo(m.hls.first.url.toString(), headers: headers, isVideo: false, expiresAt: exp);
       throw Exception('No playable stream');
     }
@@ -386,20 +426,23 @@ class YoutubeProvider extends SourceProvider {
   @override
   Future<StreamInfo?> resolveDownload(Track track) async {
     final (m, ua, verified) = await _manifest(track.remoteId!);
-    final headers = {'User-Agent': ua, 'x-nok-chunked': '1'};
+    final headers = {'User-Agent': ua};
     if (settings.youtubeDownloadVideo && m.muxed.isNotEmpty) {
-      return StreamInfo(m.muxed.withHighestBitrate().url.toString(), headers: headers, isVideo: true, mime: 'video/mp4');
+      final stream = m.muxed.withHighestBitrate();
+      return StreamInfo(stream.url.toString(), headers: headers, isVideo: true, mime: 'video/mp4',
+          contentLength: stream.size.totalBytes, downloadStream: () => _yt.videos.streams.get(stream));
     }
     if (m.audioOnly.isEmpty || verified == null) {
-      // No verified audio URL: download the muxed stream (a playable file)
-      // instead of guessing an unvalidated googlevideo URL that 403s and
-      // leaves a broken file in the library.
-      if (m.muxed.isNotEmpty) return StreamInfo(m.muxed.withHighestBitrate().url.toString(), headers: headers, mime: 'video/mp4');
+      if (m.muxed.isNotEmpty) {
+        final stream = m.muxed.withHighestBitrate();
+        return StreamInfo(stream.url.toString(), headers: headers, mime: 'video/mp4',
+            contentLength: stream.size.totalBytes, downloadStream: () => _yt.videos.streams.get(stream));
+      }
       throw Exception('No downloadable stream');
     }
-    // Download the probed candidate, not an unvalidated sibling:
-    // v0.2.0's download 403d because the manifest only probed audioOnly.first.
-    final s = verified;
-    return StreamInfo(s.url.toString(), headers: headers, mime: s.container == yt.StreamContainer.mp4 ? 'audio/mp4' : 'audio/webm');
+    final stream = verified;
+    return StreamInfo(stream.url.toString(), headers: headers,
+        mime: stream.container == yt.StreamContainer.mp4 ? 'audio/mp4' : 'audio/webm',
+        contentLength: stream.size.totalBytes, downloadStream: () => _yt.videos.streams.get(stream));
   }
 }

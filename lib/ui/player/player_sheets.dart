@@ -64,6 +64,44 @@ Future<void> showSleepTimerSheet(BuildContext context) {
   );
 }
 
+Future<void> showVideoQualitySheet(BuildContext context) async {
+  final pc = context.read<PlaybackController>();
+  final qualities = await pc.videoQualityOptions();
+  if (!context.mounted) return;
+  if (qualities.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No alternate video qualities are available for this stream.')));
+    return;
+  }
+  await showModalBottomSheet<void>(
+    context: context,
+    builder: (ctx) {
+      final playback = ctx.watch<PlaybackController>();
+      final selected = playback.selectedVideoQuality ?? qualities.first;
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Stream quality', style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            for (final quality in qualities)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(quality == selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                    color: quality == selected ? Theme.of(ctx).colorScheme.primary : null),
+                title: Text(quality, style: const TextStyle(fontWeight: FontWeight.w700)),
+                trailing: quality == selected ? const Icon(Icons.check_rounded) : null,
+                onTap: () async {
+                  await playback.setVideoQuality(quality);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+              ),
+          ]),
+        ),
+      );
+    },
+  );
+}
+
 Future<void> showSpeedSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,

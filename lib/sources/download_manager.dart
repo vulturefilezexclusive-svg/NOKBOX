@@ -115,12 +115,17 @@ class DownloadManager extends ChangeNotifier {
       final info = await provider?.resolveDownload(task.track);
       if (info == null) throw Exception('No permitted download for this track');
       infoUrl = info.url;
-      final chunked = info.headers.containsKey('x-nok-chunked');
-      final headers = {'User-Agent': nokUserAgent, ...info.headers}..remove('x-nok-chunked');
-      // YouTube throttles/aborts single long requests, so fetch in ranges.
+      final headers = {'User-Agent': nokUserAgent, ...info.headers};
       Stream<List<int>> body;
       String ct;
-      if (chunked) {
+      if (info.downloadStream != null) {
+        // Use the provider's native downloader when supplied (YouTube's client
+        // handles its own streaming and HLS fragment behavior).
+        task.total = info.contentLength ?? 0;
+        ct = info.mime ?? '';
+        body = info.downloadStream!();
+      } else if (info.headers.containsKey('x-nok-chunked')) {
+        // Legacy range path for providers that explicitly request it.
         const step = 9 * 1024 * 1024;
         final head = await _http.send(http.Request('GET', Uri.parse(info.url))..headers.addAll({...headers, 'Range': 'bytes=0-0'}));
         await head.stream.drain<void>();

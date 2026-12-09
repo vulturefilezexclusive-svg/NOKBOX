@@ -319,6 +319,8 @@ class _ActionRow extends StatelessWidget {
       btn(Icons.bedtime_rounded, sleepOn ? sleepLabel(pc) : 'Sleep', () => showSleepTimerSheet(context), active: sleepOn),
       btn(Icons.speed_rounded, '${nok.settings.speed.toStringAsFixed(2)}x', () => showSpeedSheet(context)),
       if (track.isVideo) btn(pc.videoMode ? Icons.music_note_rounded : Icons.ondemand_video_rounded, pc.videoMode ? 'Audio' : 'Video', pc.toggleVideoMode, active: pc.videoMode),
+      if (track.source == SourceIds.youtube && track.isVideo && pc.videoMode)
+        btn(Icons.high_quality_rounded, 'Quality', () => showVideoQualitySheet(context)),
     ]);
   }
 }

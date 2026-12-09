@@ -2,12 +2,25 @@ import 'dart:async';
 
 /// Resolved, playable stream for a track.
 class StreamInfo {
-  const StreamInfo(this.url, {this.headers = const {}, this.isVideo = false, this.expiresAt, this.mime});
+  const StreamInfo(
+    this.url, {
+    this.headers = const {},
+    this.isVideo = false,
+    this.expiresAt,
+    this.mime,
+    this.downloadStream,
+    this.contentLength,
+  });
   final String url;
   final Map<String, String> headers;
   final bool isVideo;
   final DateTime? expiresAt;
   final String? mime;
+
+  /// Optional source-native byte stream for downloads. Providers can use
+  /// their own retry/range-aware client instead of a generic HTTP request.
+  final Stream<List<int>> Function()? downloadStream;
+  final int? contentLength;
 }
 
 /// Minimal audio backend contract so playback logic is testable without a
