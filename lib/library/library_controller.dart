@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/diagnostics.dart';
@@ -197,24 +196,8 @@ class LibraryController extends ChangeNotifier {
     final sourcePath = picked.path;
     final expectedLength = picked.lengthSync() ?? await picked.length();
 
-    // Android providers may return a content:// URI rather than a local path.
-    // PlatformFile's Dart readers cannot open those URIs, so copy through
-    // Android's ContentResolver while the picker grant is still active.
-    if (Platform.isAndroid && sourcePath != null && sourcePath.startsWith('content://')) {
-      try {
-        final copied = await const MethodChannel('com.nokbox/media_import').invokeMethod<int>(
-          'copyContentUri',
-          {'uri': sourcePath, 'targetPath': target.path},
-        );
-        if (copied != null && copied > 0 && (expectedLength == null || copied == expectedLength)) return true;
-        throw FileSystemException('Android content provider returned an incomplete file', sourcePath);
-      } catch (e) {
-        Diag.warn('library.import', 'ContentResolver copy failed for ${picked.name}: $e');
-        try { if (await target.exists()) await target.delete(); } catch (_) {}
-      }
-    }
-
-    // Normal cached filesystem paths can be copied directly.
+    // content:// URIs are not dart:io paths; try PlatformFile's SAF-aware
+    // byte readers for those selections.
     if (sourcePath != null && !sourcePath.startsWith('content://')) {
       try {
         final source = File(sourcePath);
