@@ -57,7 +57,7 @@ class Artwork extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.title, {super.key, this.subtitle, this.action, this.onAction, this.padding = const EdgeInsets.fromLTRB(16, 20, 8, 8)});
+  const SectionHeader(this.title, {super.key, this.subtitle, this.action, this.onAction, this.padding = const EdgeInsets.fromLTRB(16, 22, 8, 9)});
   final String title;
   final String? subtitle;
   final String? action;
@@ -69,11 +69,11 @@ class SectionHeader extends StatelessWidget {
     return Padding(
       padding: padding,
       child: Row(children: [
-        Container(width: 4, height: 20, decoration: BoxDecoration(color: t.colorScheme.primary, borderRadius: BorderRadius.circular(2))),
+        Container(width: 3, height: 18, decoration: BoxDecoration(color: t.colorScheme.primary, borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: t.textTheme.titleLarge?.copyWith(fontSize: 19)),
+            Text(title, style: t.textTheme.titleLarge?.copyWith(fontSize: 18, letterSpacing: -0.25)),
             if (subtitle != null) Text(subtitle!, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurface.withValues(alpha: 0.6))),
           ]),
         ),
@@ -162,7 +162,7 @@ class TrackTile extends StatelessWidget {
       onTap: onTap,
       onLongPress: () => showTrackActions(context, track, queueContext: queueContext),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: dense ? 5 : 7),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: dense ? 5 : 6),
         child: Row(children: [
           if (index != null)
             SizedBox(
@@ -173,7 +173,7 @@ class TrackTile extends StatelessWidget {
             ),
           if (showArt) ...[
             Stack(children: [
-              Artwork(uri: track.artUri, size: dense ? 42 : 50, radius: 10, seed: track.album, icon: track.isVideo ? Icons.movie_rounded : null),
+              Artwork(uri: track.artUri, size: dense ? 42 : 48, radius: 9, seed: track.album, icon: track.isVideo ? Icons.movie_rounded : null),
               if (isCurrent && index == null)
                 Positioned.fill(
                   child: Container(
@@ -186,12 +186,12 @@ class TrackTile extends StatelessWidget {
           ],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: isCurrent ? cs.primary : null)),
+              Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: isCurrent ? cs.primary : null)),
               const SizedBox(height: 2),
               Row(children: [
                 if (!track.isLocal) ...[SourceBadge(source: track.source), const SizedBox(width: 6)],
                 if (track.isVideo) ...[Icon(Icons.movie_rounded, size: 13, color: cs.onSurface.withValues(alpha: 0.55)), const SizedBox(width: 4)],
-                Expanded(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurface.withValues(alpha: 0.6)))),
+                Expanded(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.62)))),
               ]),
             ]),
           ),
@@ -240,11 +240,11 @@ class MediaCard extends StatelessWidget {
     return SizedBox(
       width: width,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Column(crossAxisAlignment: circle ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           Stack(children: [
-            Artwork(uri: art, size: width, radius: 14, circle: circle, seed: seed.isEmpty ? title : seed, icon: icon),
+            Artwork(uri: art, size: width, radius: 12, circle: circle, seed: seed.isEmpty ? title : seed, icon: icon),
             if (badge != null) Positioned(left: 6, top: 6, child: badge!),
           ]),
           const SizedBox(height: 8),

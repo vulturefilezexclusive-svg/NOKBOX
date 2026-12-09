@@ -84,14 +84,15 @@ class _SearchScreenState extends State<SearchScreen> {
     final providers = nok.registry.builtIns.where((p) => p.setupHint == null).toList();
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 72,
+        toolbarHeight: 70,
         title: TextField(
           controller: _c,
           onChanged: _onChanged,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Songs, artists, albums, lyrics…',
+            hintText: 'Search songs, artists, albums',
             prefixIcon: const Icon(Icons.search_rounded),
+            isDense: true,
             suffixIcon: _q.isEmpty
                 ? null
                 : IconButton(
@@ -108,11 +109,11 @@ class _SearchScreenState extends State<SearchScreen> {
           ? const EmptyState(icon: Icons.manage_search_rounded, title: 'Search everything', message: 'Your library and every connected source at once. Typos are OK.')
           : ListView(children: [
               SizedBox(
-                height: 48,
+                height: 46,
                 child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
                   for (final f in ['all', 'library', ...providers.map((p) => p.id)])
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.only(right: 7),
                       child: ChoiceChip(
                         label: Text(f == 'all' ? 'All' : f == 'library' ? 'Library' : nok.registry.byId(f)!.name),
                         selected: _filter == f,

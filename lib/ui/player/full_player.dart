@@ -81,16 +81,16 @@ class _FullPlayerState extends State<FullPlayer> {
             if (settings.heavyEffects && t.artUri != null)
               Positioned.fill(
                 child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 60, sigmaY: 60),
-                  child: Opacity(opacity: 0.35, child: Artwork(uri: t.artUri, radius: 0)),
+                  imageFilter: ui.ImageFilter.blur(sigmaX: 52, sigmaY: 52),
+                  child: Opacity(opacity: 0.22, child: Artwork(uri: t.artUri, radius: 0)),
                 ),
               ),
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
-                    cs.primary.withValues(alpha: 0.18),
-                    cs.surface.withValues(alpha: 0.85),
+                    cs.primary.withValues(alpha: 0.12),
+                    cs.surface.withValues(alpha: 0.92),
                     cs.surface,
                   ]),
                 ),
@@ -98,7 +98,7 @@ class _FullPlayerState extends State<FullPlayer> {
             ),
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(children: [
                   _TopBar(queueName: pc.queue.name, track: t),
                   const SizedBox(height: 8),
@@ -111,15 +111,15 @@ class _FullPlayerState extends State<FullPlayer> {
                                 : _ArtGestures(track: t, pc: pc),
                           ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 2),
+                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.35)),
+                        const SizedBox(height: 4),
                         Row(children: [
                           if (!t.isLocal) ...[SourceBadge(source: t.source), const SizedBox(width: 6)],
-                          Expanded(child: Text(t.displayArtist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: cs.onSurface.withValues(alpha: 0.75), fontWeight: FontWeight.w600))),
+                          Expanded(child: Text(t.displayArtist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: cs.onSurface.withValues(alpha: 0.72), fontWeight: FontWeight.w500))),
                         ]),
                       ]),
                     ),
@@ -218,14 +218,14 @@ class _ArtGesturesState extends State<_ArtGestures> {
             duration: const Duration(milliseconds: 200),
             transform: Matrix4.translationValues(_dx * 0.6, 0, 0),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35), blurRadius: 40, spreadRadius: -6)],
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.32), blurRadius: 28, offset: const Offset(0, 12))],
             ),
             child: AnimatedScale(
               scale: widget.pc.playing ? 1 : 0.9,
               duration: const Duration(milliseconds: 280),
               curve: Curves.easeOutBack,
-              child: Hero(tag: 'art', child: Artwork(uri: widget.track.artUri, size: size, radius: 22, seed: widget.track.album, icon: widget.track.isVideo ? Icons.movie_rounded : null)),
+              child: Hero(tag: 'art', child: Artwork(uri: widget.track.artUri, size: size, radius: 18, seed: widget.track.album, icon: widget.track.isVideo ? Icons.movie_rounded : null)),
             ),
           ),
           if (_flash != null)

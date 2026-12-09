@@ -27,9 +27,9 @@ class SettingsScreen extends StatelessWidget {
     final reg = context.watch<SourceRegistry>();
     final cs = Theme.of(context).colorScheme;
     Widget tile(IconData i, String t, String sub, Widget Function() page) => ListTile(
-          leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)), child: Icon(i, color: cs.primary)),
-          title: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
+          leading: Container(padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: Icon(i, color: cs.primary)),
+          title: Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          subtitle: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.62))),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page())),
         );
