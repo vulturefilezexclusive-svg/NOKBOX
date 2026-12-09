@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - android/initial-build
+      - design/polish-pass
   workflow_dispatch:
 
 permissions:
