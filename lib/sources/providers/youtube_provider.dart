@@ -258,9 +258,8 @@ class YoutubeProvider extends SourceProvider {
   Future<List<String>> videoQualities(Track track) async {
     final (manifest, _, _) = await _manifest(track.remoteId!);
     final heights = <String, int>{};
-    for (final stream in manifest.hls) {
-      heights[stream.videoQualityLabel] = stream.videoResolution.height;
-    }
+    // HLS entries in youtube_explode_dart 3.1.0 expose a playlist URL,
+    // not per-resolution metadata. Only muxed entries can be selectable.
     for (final stream in manifest.muxed) {
       heights.putIfAbsent(stream.videoQualityLabel, () => stream.videoResolution.height);
     }
@@ -305,11 +304,10 @@ class YoutubeProvider extends SourceProvider {
         // URL that passed; a manifest entry alone does not prove it is usable.
         final muxedCandidates = m.muxed.toList()
           ..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
-        final hlsCandidates = m.hls.toList()
-          ..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
+        // HLS is a playlist fallback and has no per-resolution metadata.
         final fallbackCandidates = <Uri>[
           for (final candidate in muxedCandidates) candidate.url,
-          for (final candidate in hlsCandidates) candidate.url,
+          for (final candidate in m.hls) candidate.url,
         ];
         String? verifiedFallback;
         for (final candidateUrl in fallbackCandidates) {
@@ -434,24 +432,19 @@ class YoutubeProvider extends SourceProvider {
     if (video) {
       final selected = _selectedVideoQuality[track.remoteId];
       if (selected != null) {
-        for (final stream in m.hls) {
-          if (stream.videoQualityLabel == selected) {
-            return StreamInfo(stream.url.toString(), headers: headers, isVideo: true, expiresAt: exp);
-          }
-        }
         for (final stream in m.muxed) {
           if (stream.videoQualityLabel == selected) {
             return StreamInfo(stream.url.toString(), headers: headers, isVideo: true, expiresAt: exp, mime: 'video/mp4');
           }
         }
       }
-      if (m.hls.isNotEmpty) {
-        final h = m.hls.toList()..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
-        return StreamInfo(h.first.url.toString(), headers: headers, isVideo: true, expiresAt: exp);
-      }
       if (m.muxed.isNotEmpty) {
         final muxed = m.muxed.toList()..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
         return StreamInfo(muxed.first.url.toString(), headers: headers, isVideo: true, expiresAt: exp, mime: 'video/mp4');
+      }
+      if (m.hls.isNotEmpty) {
+        // HLS is a playlist-level fallback, not a selectable quality entry.
+        return StreamInfo(m.hls.first.url.toString(), headers: headers, isVideo: true, expiresAt: exp);
       }
     }
     if (video) {
