@@ -38,7 +38,12 @@ class LibraryScreen extends StatelessWidget {
               },
             ),
           ],
-          bottom: TabBar(isScrollable: true, tabs: [
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            indicatorSize: TabBarIndicatorSize.label,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+            tabs: [
             Tab(text: 'Tracks ${lib.tracks.where((t) => !t.isVideo).length}'),
             Tab(text: 'Albums ${lib.albums.length}'),
             Tab(text: 'Artists ${lib.artists.length}'),
@@ -82,9 +87,9 @@ class _TracksTab extends StatelessWidget {
     }
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 4, 0),
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 2),
         child: Row(children: [
-          FilledButton.tonalIcon(onPressed: () => pc.playTracks(tracks, shuffle: true, queueName: 'All tracks'), icon: const Icon(Icons.shuffle_rounded), label: const Text('Shuffle')),
+          FilledButton.tonalIcon(onPressed: () => pc.playTracks(tracks, shuffle: true, queueName: 'All tracks'), icon: const Icon(Icons.shuffle_rounded, size: 18), label: const Text('Shuffle all')),
           const Spacer(),
           PopupMenuButton<TrackSort>(
             initialValue: sort,
@@ -117,7 +122,7 @@ class _AlbumsTab extends StatelessWidget {
     if (lib.albums.isEmpty) return const EmptyState(icon: Icons.album_rounded, title: 'No albums');
     return GridView.builder(
       padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 200, mainAxisSpacing: 14, crossAxisSpacing: 14, childAspectRatio: 0.78),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 200, mainAxisSpacing: 16, crossAxisSpacing: 12, childAspectRatio: 0.82),
       itemCount: lib.albums.length,
       itemBuilder: (_, i) {
         final a = lib.albums[i];
