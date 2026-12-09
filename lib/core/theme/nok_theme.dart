@@ -166,7 +166,7 @@ ThemeData buildNokTheme(NokThemeSpec spec, {Color? dynamicAccent}) {
     cardTheme: CardThemeData(
       color: scheme.surfaceContainer,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(spec.radius.clamp(12, 16))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(spec.radius.clamp(12.0, 16.0).toDouble())),
       margin: EdgeInsets.zero,
     ),
     navigationBarTheme: NavigationBarThemeData(
