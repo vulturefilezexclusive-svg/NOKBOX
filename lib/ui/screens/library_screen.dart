@@ -14,7 +14,7 @@ class LibraryScreen extends StatelessWidget {
   static Future<void> importFiles(BuildContext context) async {
     final lib = context.read<LibraryController>();
     try {
-      final files = await FilePicker.pickFiles(type: FileType.any, allowMultiple: true);
+      final files = await FilePicker.pickFiles(type: FileType.any);
       if (files.isEmpty) return;
       final n = await lib.importFiles(files);
       if (context.mounted) {
